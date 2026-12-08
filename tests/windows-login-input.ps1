@@ -24,20 +24,20 @@ class CredentialProbe {
         if ($AsSecureString) {
             return ConvertTo-SecureString ('  A$%&=' + [char]0x6d59 + '  ') -AsPlainText -Force
         }
-        return $script:entered
+        return $env:TEST_TYPED_ACCOUNT
     }
     foreach ($sample in @(
         @{Account='sample@intl.zju.edu.cn'; Input=" sample@intl.zju.edu.cn`t"},
         @{Account='12345678'; Input='12345678'}
     )) {
         $env:TEST_ACCOUNT = $sample.Account
-        $script:entered = $sample.Input
+        $env:TEST_TYPED_ACCOUNT = $sample.Input
         & (Join-Path $dir 'start-atrust.ps1')
         if ($LASTEXITCODE -ne 0) { throw "Credential handoff failed (probe exit $LASTEXITCODE)." }
     }
     Write-Output 'Passed email with surrounding whitespace, numeric account and exact password handoff.'
 } finally {
-    Remove-Item Env:TEST_ACCOUNT -ErrorAction SilentlyContinue
+    Remove-Item Env:TEST_ACCOUNT,Env:TEST_TYPED_ACCOUNT -ErrorAction SilentlyContinue
     Set-Location ([IO.Path]::GetTempPath())
     Remove-Item -LiteralPath $dir -Recurse -Force
 }
