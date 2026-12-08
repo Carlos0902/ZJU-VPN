@@ -48,4 +48,10 @@ macOS 对 `zju.edu.cn` 和 `cc98.org` 使用分域 DNS，并在网络恢复或�
 
 ## 安装验证
 
+### Windows 登录故障诊断
+
+`zju-vpn --diagnose` 查询网关当前公布的认证方式，不提交账号或密码。`zju-vpn --debug` 运行一次正常的交互登录，并记录认证步骤、网关返回的密码错误码、剩余尝试次数（如有）和进程退出码。出现账号锁定提示时请先核对账号状态。
+
+日志位于 `%LOCALAPPDATA%\ZJU-VPN\logs`，文件名和时间戳使用 UTC。`preflight-*.log` 和 `login-*.log` 是 UTF-8 文本，可复制到 Mac 查看。报告包含系统版本、组件 SHA-256 和预定义事件，不保存输入内容或原始客户端输出。
+
 `zju-vpn --version` 和 `zju-vpn --help` 均可在普通终端运行，无需校园网账号。仓库的[安装测试](https://github.com/Carlos0902/ZJU-VPN/actions/workflows/install.yml)在 macOS 和 Windows 上下载真实客户端，从源码目录以外调用启动命令，并用空账号检查登录入口；Windows 还会实际加载 Wintun DLL。认证、建隧道以及校内资源访问需要使用者在本机登录后验证。

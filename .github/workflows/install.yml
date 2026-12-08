@@ -56,3 +56,6 @@ jobs:
       - name: Check fresh Windows login input with synthetic credentials
         shell: powershell
         run: .\tests\windows-login-input.ps1 -InstalledApp (Join-Path $env:LOCALAPPDATA 'ZJU-VPN')
+      - name: Check diagnostic log filtering
+        shell: powershell
+        run: .\tests\windows-diagnostics.ps1

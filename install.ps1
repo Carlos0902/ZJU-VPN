@@ -26,7 +26,7 @@ try {
     Get-VerifiedZip "https://github.com/Mythologyli/zju-connect/releases/download/v1.3.1/zju-connect-windows-$arch.zip" $digest 'client'
     Get-VerifiedZip 'https://www.wintun.net/builds/wintun-0.14.1.zip' '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51' 'driver'
     New-Item -Path $bin -ItemType Directory -Force | Out-Null
-    Copy-Item -LiteralPath "$tempDir/client/zju-connect.exe","$tempDir/driver/wintun/bin/$arch/wintun.dll","$PSScriptRoot/start-atrust.ps1" -Destination $app -Force
+    Copy-Item -LiteralPath "$tempDir/client/zju-connect.exe","$tempDir/driver/wintun/bin/$arch/wintun.dll","$PSScriptRoot/start-atrust.ps1","$PSScriptRoot/diagnostics.ps1" -Destination $app -Force
     Copy-Item -LiteralPath "$PSScriptRoot/zju-vpn.cmd" -Destination $bin -Force
     & "$bin/zju-vpn.cmd" --version
     if ($LASTEXITCODE -ne 0) { throw 'Client launch failed.' }
