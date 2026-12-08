@@ -53,3 +53,6 @@ jobs:
           cmd /d /c 'echo.|zju-vpn >prompt.log 2>&1'
           if ($LASTEXITCODE -eq 0 -or !(Select-String -SimpleMatch 'Username cannot be empty' prompt.log)) { throw 'Interactive username check failed' }
           exit 0
+      - name: Check fresh Windows login input with synthetic credentials
+        shell: powershell
+        run: .\tests\windows-login-input.ps1 -InstalledApp (Join-Path $env:LOCALAPPDATA 'ZJU-VPN')

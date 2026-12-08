@@ -16,8 +16,9 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 Set-Location -LiteralPath $PSScriptRoot
-$username = Read-Host 'ZJU network username'
+$username = Read-Host 'ZJU network account (use the same login as on macOS, including the full email address if applicable)'
 if ([string]::IsNullOrWhiteSpace($username)) { throw 'Username cannot be empty.' }
+$username = $username.Trim([char[]]" `t")
 $secret = Read-Host 'ZJU network password' -AsSecureString
 if ($secret.Length -eq 0) { throw 'Password cannot be empty.' }
 $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)

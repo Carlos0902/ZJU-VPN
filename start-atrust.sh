@@ -119,10 +119,10 @@ fi
 
 while true; do
   if [[ -n "${default_username}" ]]; then
-    read -r -p "ZJU username [${default_username}]: " username
+    read -r -p "ZJU network account (full email if applicable) [${default_username}]: " username
     username=${username:-${default_username}}
   else
-    read -r -p "ZJU username: " username
+    read -r -p "ZJU network account (full email if applicable): " username
   fi
 
   if [[ -z "${username}" ]]; then
