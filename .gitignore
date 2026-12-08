@@ -1,0 +1,10 @@
+.DS_Store
+/zju-connect
+/zju-connect.v*
+*.exe
+*.dll
+*.zip
+*.json
+*.toml
+*.log
+.env*

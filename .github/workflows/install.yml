@@ -1,0 +1,55 @@
+name: Verify installation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and exercise the terminal command
+        shell: bash
+        run: |
+          bash install.sh
+          export PATH="$HOME/.local/bin:$PATH"
+          cd "$RUNNER_TEMP"
+          zju-vpn --help
+          [[ "$(zju-vpn --version)" == 'ZJU Connect v1.3.1' ]]
+          # Exercise the real TUN entry up to the username prompt.
+          app="$HOME/Library/Application Support/ZJU-VPN"
+          if output=$(printf '\n' | sudo -n /bin/bash "$app/start-atrust.sh" 2>&1); then exit 1; fi
+          grep -F 'Username cannot be empty' <<<"$output"
+      - name: Exercise reconnect behavior
+        run: bash tests/reconnect-test.sh
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and exercise the terminal command
+        shell: powershell
+        run: |
+          .\install.ps1
+          if ($env:PROCESSOR_ARCHITEW6432) { $arch = $env:PROCESSOR_ARCHITEW6432 } else { $arch = $env:PROCESSOR_ARCHITECTURE }
+          Write-Host "Native architecture: $arch"
+          $app = Join-Path $env:LOCALAPPDATA 'ZJU-VPN'
+          $bin = Join-Path $app 'bin'
+          if (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -notcontains $bin) { throw 'PATH not persisted' }
+          $dll = Join-Path $app 'wintun.dll'
+          Add-Type 'using System; using System.Runtime.InteropServices; public class WintunCheck { [DllImport("kernel32", CharSet=CharSet.Unicode, SetLastError=true)] public static extern IntPtr LoadLibrary(string path); }'
+          if ([WintunCheck]::LoadLibrary($dll) -eq [IntPtr]::Zero) { throw 'Wintun DLL failed to load' }
+          Set-Location $env:RUNNER_TEMP
+          zju-vpn --help
+          if ((zju-vpn --version) -ne 'ZJU Connect v1.3.1' -or $LASTEXITCODE -ne 0) { throw 'Unexpected client version' }
+          cmd /d /c 'echo.|zju-vpn >prompt.log 2>&1'
+          if ($LASTEXITCODE -eq 0 -or !(Select-String -SimpleMatch 'Username cannot be empty' prompt.log)) { throw 'Interactive username check failed' }
+          exit 0
