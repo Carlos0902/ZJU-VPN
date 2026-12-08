@@ -40,7 +40,8 @@ try {
     $env:ZJU_CONNECT_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
     $clientArgs = '-protocol','atrust','-server','vpn.zju.edu.cn','-auth-type','auth/psw','-login-domain','Radius','-tun-mode','-add-route','-dns-hijack','-fake-ip'
     if ($diagnosticLogin) {
-        Write-DiagnosticEvent $report 'starting client'
+        Write-DiagnosticEvent $report ('account=' + (ConvertTo-Json -Compress -InputObject $username))
+        Write-DiagnosticEvent $report "starting client args=$($clientArgs -join ' ')"
         $code = Invoke-DiagnosticLogin $client $clientArgs $report
     } else {
         & $client @clientArgs

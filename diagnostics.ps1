@@ -1,4 +1,4 @@
-# Only fixed event names and numeric status fields enter the report.
+# Capture the authentication timeline and preserve the gateway's rejection text.
 function Get-LoginEvent([string]$Line) {
     $message = $Line -replace '^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2} ', ''
     switch -Regex ($message) {
@@ -6,12 +6,7 @@ function Get-LoginEvent([string]$Line) {
         '^Starting login with auth type: auth/psw, login domain: Radius$' { return 'login domain=Radius type=auth/psw' }
         '^Captcha server started at http://127\.0\.0\.1:\d+/?$' { return 'captcha opened' }
         '^Captcha code received from browser$' { return 'captcha submitted' }
-        '^Login error: password authentication failed with code (\d{1,10}):' {
-            $event = "password authentication rejected code=$($Matches[1])"
-            if ($message -match 'You still have (\d{1,3}) attempts left') { $event += " remaining=$($Matches[1])" }
-            return $event
-        }
-        '^VPN client setup error:' { return 'client setup failed' }
+        '^(Login error:|VPN client setup error:|Already logged in$|VPN client started$)' { return $message }
     }
 }
 
@@ -34,14 +29,19 @@ function New-DiagnosticReport([string]$Mode) {
 }
 
 function Invoke-AuthInfo([string]$Client, [string]$Path) {
-    $output = & $Client -protocol atrust -server vpn.zju.edu.cn -auth-info
-    $code = $LASTEXITCODE
+    $previousEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        $output = & $Client -protocol atrust -server vpn.zju.edu.cn -auth-info
+        $code = $LASTEXITCODE
+    } finally {
+        [Console]::OutputEncoding = $previousEncoding
+    }
     Write-DiagnosticEvent $Path "auth-info exit=$code"
     if ($code -eq 0) {
         $options = ($output -join "`n") | ConvertFrom-Json
-        foreach ($domain in 'Radius','local') {
-            $found = @($options | Where-Object { $_.loginDomain -ceq $domain -and $_.authType -ceq 'auth/psw' }).Count -gt 0
-            Write-DiagnosticEvent $Path "advertised domain=$domain type=auth/psw present=$found"
+        foreach ($option in $options) {
+            Write-DiagnosticEvent $Path "advertised domain=$($option.loginDomain) type=$($option.authType) name=$($option.authName)"
         }
     }
     return $code

@@ -7,7 +7,17 @@ source ./reconnect.sh
 
 case "${1:-}" in
   --version) exec ./zju-connect -version ;;
-  --help|-h) echo "Usage: zju-vpn [--version | --help]"; exit 0 ;;
+  --help|-h) echo "Usage: zju-vpn [--version | --help | --diagnose]"; exit 0 ;;
+  --diagnose)
+    printf 'utc=%s macos=%s arch=%s\n' "$(date -u '+%FT%TZ')" "$(sw_vers -productVersion)" "$(uname -m)"
+    ./zju-connect -version
+    echo 'server=vpn.zju.edu.cn protocol=atrust domain=Radius type=auth/psw'
+    if [[ -s ./client_data.json ]]; then
+      echo 'client_data.json=present (check login output for "Already logged in")'
+    else
+      echo 'client_data.json=absent_or_empty'
+    fi
+    exec ./zju-connect -protocol atrust -server vpn.zju.edu.cn -auth-info ;;
   "") ;;
   *) echo "Unknown argument: $1" >&2; exit 2 ;;
 esac

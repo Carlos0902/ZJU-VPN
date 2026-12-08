@@ -19,7 +19,7 @@ class Probe {
     Add-Type -TypeDefinition $probe -OutputAssembly $exe -OutputType ConsoleApplication
     if ((Invoke-DiagnosticLogin $exe @() $path) -ne 7) { throw 'Expected client exit 7' }
     $events = @(Get-Content $path | ForEach-Object { ($_ -split ' ', 2)[1] })
-    if (($events -join '|') -cne 'GET /public/manifest|password authentication rejected code=75500000 remaining=8|client exit=7') {
+    if (($events -join '|') -cne 'GET /public/manifest|Login error: password authentication failed with code 75500000: PRIVATE You still have 8 attempts left|client exit=7') {
         throw 'Unexpected diagnostic events'
     }
 } finally {
