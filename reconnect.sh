@@ -29,6 +29,15 @@ vpn_read_events() {
         fi ;;
       *"password authentication failed"*|*"75500000"*)
         : >"${config_file}.auth-failed" ;;
+      *"Already logged in"*)
+        : >"${config_file}.already-logged-in" ;;
+      *"Perform POST /passport/v1/auth/psw"*)
+        : >"${config_file}.auth-submitted" ;;
+      *"VPN client started"*)
+        : >"${config_file}.started"
+        if declare -F credential_on_vpn_started >/dev/null 2>&1; then
+          credential_on_vpn_started
+        fi ;;
       *"Error dialing remote TCP "*" via tunnel: tcp tunnel connection not allowed"*)
         # A single browser action often produces several parallel failures.
         now=${SECONDS}
@@ -138,7 +147,9 @@ run_reconnecting_vpn() {
   fi
   while true; do
     rm -f -- "${config_file}.ready" "${config_file}.reconnect" \
-      "${config_file}.interface" "${config_file}.denied" "${config_file}.auth-failed"
+      "${config_file}.interface" "${config_file}.denied" "${config_file}.auth-failed" \
+      "${config_file}.auth-submitted" "${config_file}.already-logged-in" \
+      "${config_file}.started"
     vpn_read_events <"${config_file}.events" &
     event_pid=$!
     ./zju-connect -config "${config_file}" <&0 > >(/usr/bin/tee -i "${config_file}.events") 2>&1 &

@@ -26,6 +26,8 @@ jobs:
           grep -F 'Username cannot be empty' <<<"$output"
       - name: Exercise reconnect behavior
         run: bash tests/reconnect-test.sh
+      - name: Exercise credential behavior
+        run: /bin/bash tests/credentials.sh
   windows:
     strategy:
       fail-fast: false
@@ -59,3 +61,6 @@ jobs:
       - name: Check diagnostic log filtering
         shell: powershell
         run: .\tests\windows-diagnostics.ps1
+      - name: Check saved Windows credential behavior with synthetic accounts
+        shell: powershell
+        run: .\tests\windows-credentials.ps1 -InstalledApp (Join-Path $env:LOCALAPPDATA 'ZJU-VPN')

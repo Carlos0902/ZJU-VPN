@@ -20,6 +20,31 @@ unzip -q "$tmp/client.zip" zju-connect -d "$tmp"
 chmod 755 "$tmp/zju-connect"
 "$tmp/zju-connect" -version
 
+helper=zju-credential-keychain
+helper_src="$src/$helper.c"
+helper_built=false
+if [[ -f $helper_src ]]; then
+  compiler=""
+  # Probe xcode-select first so a missing Command Line Tools installation is
+  # never triggered just to build the optional helper.
+  if /usr/bin/xcode-select -p >/dev/null 2>&1; then
+    if command -v clang >/dev/null 2>&1; then
+      compiler=clang
+    elif command -v cc >/dev/null 2>&1; then
+      compiler=cc
+    fi
+  fi
+  if [[ -n $compiler ]] &&
+     "$compiler" -O2 -Wall -Wextra -o "$tmp/$helper" "$helper_src" \
+       -framework Security -framework CoreFoundation 2>"$tmp/helper-build.log"; then
+    helper_built=true
+  else
+    echo "Warning: could not build the macOS Keychain helper; saved credentials will fall back to manual login." >&2
+  fi
+else
+  echo "Warning: Keychain helper source is missing; saved credentials will fall back to manual login." >&2
+fi
+
 mkdir -p "$app" "$bin"
 # Replace the executable by rename so a running client keeps its original inode.
 for file in zju-connect start-atrust.sh reconnect.sh; do
@@ -28,6 +53,16 @@ for file in zju-connect start-atrust.sh reconnect.sh; do
   install -m 755 "$source_file" "$staged"
   mv -f "$staged" "$app/$file"
 done
+if [[ -f $helper_src ]]; then
+  staged=$(mktemp "$app/.install.XXXXXX")
+  install -m 644 "$helper_src" "$staged"
+  mv -f "$staged" "$app/$helper.c"
+fi
+if [[ $helper_built == true ]]; then
+  staged=$(mktemp "$app/.install.XXXXXX")
+  install -m 755 "$tmp/$helper" "$staged"
+  mv -f "$staged" "$app/$helper"
+fi
 cat >"$bin/zju-vpn" <<'LAUNCHER'
 #!/bin/bash
 exec /bin/bash "$HOME/Library/Application Support/ZJU-VPN/start-atrust.sh" "$@"

@@ -4,8 +4,11 @@ param([Parameter(Mandatory)][string]$InstalledApp)
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 New-Item $dir -ItemType Directory | Out-Null
+$originalLocalAppData = $env:LOCALAPPDATA
+$env:LOCALAPPDATA = Join-Path $dir 'localappdata'
+New-Item $env:LOCALAPPDATA -ItemType Directory | Out-Null
 try {
-    Copy-Item -LiteralPath (Join-Path $InstalledApp 'start-atrust.ps1') -Destination $dir
+    Copy-Item -LiteralPath (Join-Path $InstalledApp 'start-atrust.ps1'),(Join-Path $InstalledApp 'credentials.ps1') -Destination $dir
     $probe = @'
 using System;
 class CredentialProbe {
@@ -37,6 +40,7 @@ class CredentialProbe {
     }
     Write-Output 'Passed email with surrounding whitespace, numeric account and exact password handoff.'
 } finally {
+    $env:LOCALAPPDATA = $originalLocalAppData
     Remove-Item Env:TEST_ACCOUNT,Env:TEST_TYPED_ACCOUNT -ErrorAction SilentlyContinue
     Set-Location ([IO.Path]::GetTempPath())
     Remove-Item -LiteralPath $dir -Recurse -Force

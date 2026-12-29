@@ -32,6 +32,8 @@ zju-vpn --version
 
 两个平台都应显示 `ZJU Connect v1.3.1`。安装器会设置用户命令路径；Windows 若在已打开的终端应用中仍找不到命令，可完全退出终端应用后重新打开。macOS 默认支持 zsh 和 bash，使用其他 shell 时请将 `~/.local/bin` 加入 PATH。
 
+macOS 安装器会在本机有 C 编译器时编译一个小型钥匙串 helper 并安装到应用目录，用于可选凭据缓存；没有开发工具或编译失败不会中断安装，只是无法自动保存凭据，仍可交互登录。
+
 ## 启动与断开
 
 安装完成后，在任意目录执行：
@@ -46,11 +48,32 @@ TUN 模式需要创建虚拟网卡和路由。macOS 会通过 sudo 请求本机�
 
 Windows 使用上游推荐的 aTrust TUN、DNS 劫持和 Fake IP 配置。macOS 对 `zju.edu.cn` 和 `cc98.org` 使用分域 DNS，并在网络恢复或切换后尝试重连。
 
+### 可选保存上网账号密码
+
+默认运行 `zju-vpn` **不会保存**账号密码；没有已保存凭据时仍逐次交互输入，输入的新密码也不会被保存。
+
+| 用法 | 行为 |
+| --- | --- |
+| `zju-vpn` | 若存在本工具保存的凭据则自动使用；否则交互输入但不保存。需要验证码或二次认证时仍按终端提示操作。 |
+| `zju-vpn --remember` | 强制手动输入账号和密码，不使用旧缓存。仅在本次确实提交了密码认证并成功启动 VPN 客户端后才保存或替换凭据（客户端的 `VPN client started` 出现在实际密码认证 `Perform POST /passport/v1/auth/psw` 之后）；`Already logged in` 不算验证密码成功。认证失败不会覆盖原有凭据。 |
+| `zju-vpn --no-cache` | 强制手动输入，跳过缓存的读取和写入，也不使用任何旧客户会话。 |
+| `zju-vpn --forget` | 幂等删除本工具保存的凭据；不删除其他钥匙串项，也不删除已有的 `client_data.json`。helper 缺失或钥匙串不可用时会报错并返回非零。 |
+| `zju-vpn --diagnose` | 只查看客户端版本和网关认证方式，不提交密码。 |
+
+已保存的密码若被网关拒绝，启动器会删除这份缓存、停止自动重试，并允许改为手动重试；仅网络故障不会删除缓存。`--remember` 的保存发生在客户端启动成功时，因此即使随后按 **Ctrl+C** 断开也已保存。
+
+两个平台的语义一致，但存储方式不同：
+
+- **macOS**：使用当前登录用户的原生 login Keychain（固定 service `ZJU-VPN`，不存到 root 或系统钥匙串）。小型 C helper 在安装时链接 `Security` 框架编译，密码仅经标准输入写入，不经过命令行参数、日志或持久明文文件；启动器以当前登录用户身份调用 helper。钥匙串不可用或 helper 缺失时自动回退为手动登录，不阻断连接。临时受限配置仍按原有方式仅短暂保存在私有临时目录中供客户端读取。
+- **Windows**：使用当前 Windows 用户的 DPAPI 加密保存，其他 Windows 用户无法解密读取；同样支持上述模式，Windows 凭据文件与 `client_data.json` 会话缓存相互独立。
+
+`client_data.json` 是 ZJU Connect 的会话缓存（可能包含登录会话/Cookie），不是本工具保存的密码。现在每次登录尝试都使用独立临时 `client_data`，不复用旧 `client_data.json` 或上一次尝试的会话，避免自动登录串号；旧文件会原样保留，可自行决定是否删除。
+
 ### macOS 长时间运行
 
 - 连上后约每分钟通过当前 VPN 网卡向 `www.cc98.org` 发一次 HTTPS HEAD 请求，失败时再检查 `www.zju.edu.cn`。收到任意 HTTP 状态码都算连通。至少成功过一次后，若两个站点连续三轮都不通，启动器会重建隧道。失败后约每 5 秒复查一次。
 - 60 秒内出现三轮 `tcp tunnel connection not allowed`（每轮至少相隔 5 秒）也会触发重连。单个目标可能受网关策略限制，因此每次启动只会单凭这类报错重连一次。重连会中断现有连接，也无法改变网关权限。
-- 密码认证被拒后停止自动重试。若网关要求验证码或二次认证，需要在原终端完成。更新启动脚本后，在原窗口按 **Ctrl+C**，再运行 `zju-vpn` 生效。
+- 密码认证被拒后停止自动重试；若使用的是已保存凭据，还会删除该缓存。若网关要求验证码或二次认证，需要在原终端完成。更新启动脚本后，在原窗口按 **Ctrl+C**，再运行 `zju-vpn` 生效。
 
 ## 安装验证
 
@@ -60,6 +83,6 @@ Windows 使用上游推荐的 aTrust TUN、DNS 劫持和 Fake IP 配置。macOS 
 
 日志位于 `%LOCALAPPDATA%\ZJU-VPN\logs`，文件名和时间戳使用 UTC。`preflight-*.log` 和 `login-*.log` 是 UTF-8 文本，可复制到 Mac 查看。调试登录会记录实际提交给客户端的账号、启动参数、认证步骤和完整报错。
 
-在 Mac 上运行 `zju-vpn --diagnose | tee ~/zju-vpn-mac.log` 可对照客户端版本、认证域、网关提供的登录方式及本地会话缓存是否存在。这条命令不会尝试登录。查看一次成功连接的终端输出，`Already logged in` 表示网关接受了已有会话，`Perform POST /passport/v1/auth/psw` 才表示客户端实际提交了密码认证。仅有缓存文件不足以判断使用了哪条路径。
+在 Mac 上运行 `zju-vpn --diagnose | tee ~/zju-vpn-mac.log` 可对照客户端版本、认证域、网关提供的登录方式；若旧的根目录 `client_data.json` 存在，诊断会标记为 legacy/ignored，因为每次登录尝试现在都使用私有临时 `client_data`。这条命令不会尝试登录。查看一次成功连接的终端输出，`Already logged in` 表示网关接受了已有会话，`Perform POST /passport/v1/auth/psw` 才表示客户端实际提交了密码认证。自动保存严格要求本次实际提交密码认证并启动客户端，不会把 `Already logged in` 当成密码验证成功。
 
 `zju-vpn --version` 和 `zju-vpn --help` 均可在普通终端运行，无需校园网账号。仓库的[安装测试](https://github.com/Carlos0902/ZJU-VPN/actions/workflows/install.yml)在 macOS 和 Windows 上下载真实客户端，从源码目录以外调用启动命令，并用空账号检查登录入口；Windows 还会实际加载 Wintun DLL。认证、建隧道以及校内资源访问需要使用者在本机登录后验证。
