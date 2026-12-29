@@ -12,7 +12,7 @@
 
 ## 手动安装
 
-下载并解压[项目源码 ZIP](https://github.com/Carlos0902/ZJU-VPN/archive/refs/heads/main.zip)，在解压后包含安装脚本的目录打开终端。安装脚本会下载并校验对应架构的 ZJU Connect v1.3.1。Windows 还会下载并校验 [Wintun 0.14.1](https://www.wintun.net/)。
+下载并解压[项目源码 ZIP](https://github.com/Carlos0902/ZJU-VPN/archive/refs/heads/main.zip)，在解压后包含安装脚本的目录打开终端。macOS 使用 ZJU Connect v1.3.1。Windows 从固定的[上游提交 85a7b6d](https://github.com/Mythologyli/zju-connect/commit/85a7b6d287c6cf2c084b6920039ab1542614afe0) 构建开发版，包含登录后继续刷新会话的修复。
 
 **macOS（Apple 芯片或 Intel）**
 
@@ -24,13 +24,15 @@ zju-vpn --version
 
 **Windows（x64 或 ARM64，使用 PowerShell）**
 
+更新前请在原 VPN 窗口按 **Ctrl+C** 断开。安装器会校验源码、Go 1.27.5 和 [Wintun 0.14.1](https://www.wintun.net/) 的 SHA-256，在临时目录中构建并验证客户端。无需预装 Go，安装时需要联网下载依赖，可能耗时几分钟。安装器优先使用已有的 `GOPROXY`，未设置时依次尝试 `proxy.golang.org`、`goproxy.cn`。
+
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 $env:Path += ";$env:LOCALAPPDATA\ZJU-VPN\bin"
 zju-vpn --version
 ```
 
-两个平台都应显示 `ZJU Connect v1.3.1`。安装器会设置用户命令路径；Windows 若在已打开的终端应用中仍找不到命令，可完全退出终端应用后重新打开。macOS 默认支持 zsh 和 bash，使用其他 shell 时请将 `~/.local/bin` 加入 PATH。
+Windows 应显示 `ZJU Connect dev-85a7b6d`，macOS 应显示 `ZJU Connect v1.3.1`。安装器会设置用户命令路径；Windows 若在已打开的终端应用中仍找不到命令，可完全退出终端应用后重新打开。macOS 默认支持 zsh 和 bash，使用其他 shell 时请将 `~/.local/bin` 加入 PATH。
 
 macOS 安装器会在本机有 C 编译器时编译一个小型钥匙串 helper 并安装到应用目录，用于可选凭据缓存；没有开发工具或编译失败不会中断安装，只是无法自动保存凭据，仍可交互登录。
 
@@ -69,6 +71,12 @@ Windows 使用上游推荐的 aTrust TUN、DNS 劫持和 Fake IP 配置。macOS 
 
 `client_data.json` 是 ZJU Connect 的会话缓存（可能包含登录会话/Cookie），不是本工具保存的密码。现在每次登录尝试都使用独立临时 `client_data`，不复用旧 `client_data.json` 或上一次尝试的会话，避免自动登录串号；旧文件会原样保留，可自行决定是否删除。
 
+### Windows 会话刷新
+
+启动器默认每 60 秒请求刷新一次 aTrust 会话。看到 `aTrust session refreshed` 表示网关已确认刷新。若仍出现 `invalid SID`，先暂停其他设备上同一账号的自动重连，再运行 `zju-vpn --no-cache` 重新登录。刷新无法恢复已被网关注销的会话。
+
+客户端自动选择底层网络接口，使用建立隧道前默认 IPv4 网卡的 DNS 解析 VPN 网关。SOCKS 和 HTTP 代理默认只监听 `127.0.0.1:1080` 和 `127.0.0.1:1081`。已设置的 `ZJU_CONNECT_SESSION_REFRESH_INTERVAL`、`ZJU_CONNECT_BIND_INTERFACE`、`ZJU_CONNECT_AUTO_DETECT_INTERFACE`、`ZJU_CONNECT_LOCAL_DNS_SERVER`、`ZJU_CONNECT_SOCKS_BIND` 和 `ZJU_CONNECT_HTTP_BIND` 优先。
+
 ### macOS 长时间运行
 
 - 连上后约每分钟通过当前 VPN 网卡向 `www.cc98.org` 发一次 HTTPS HEAD 请求，失败时再检查 `www.zju.edu.cn`。收到任意 HTTP 状态码都算连通。至少成功过一次后，若两个站点连续三轮都不通，启动器会重建隧道。失败后约每 5 秒复查一次。
@@ -85,4 +93,4 @@ Windows 使用上游推荐的 aTrust TUN、DNS 劫持和 Fake IP 配置。macOS 
 
 在 Mac 上运行 `zju-vpn --diagnose | tee ~/zju-vpn-mac.log` 可对照客户端版本、认证域、网关提供的登录方式；若旧的根目录 `client_data.json` 存在，诊断会标记为 legacy/ignored，因为每次登录尝试现在都使用私有临时 `client_data`。这条命令不会尝试登录。查看一次成功连接的终端输出，`Already logged in` 表示网关接受了已有会话，`Perform POST /passport/v1/auth/psw` 才表示客户端实际提交了密码认证。自动保存严格要求本次实际提交密码认证并启动客户端，不会把 `Already logged in` 当成密码验证成功。
 
-`zju-vpn --version` 和 `zju-vpn --help` 均可在普通终端运行，无需校园网账号。仓库的[安装测试](https://github.com/Carlos0902/ZJU-VPN/actions/workflows/install.yml)在 macOS 和 Windows 上下载真实客户端，从源码目录以外调用启动命令，并用空账号检查登录入口；Windows 还会实际加载 Wintun DLL。认证、建隧道以及校内资源访问需要使用者在本机登录后验证。
+`zju-vpn --version` 和 `zju-vpn --help` 均可在普通终端运行，无需校园网账号。仓库的[安装测试](https://github.com/Carlos0902/ZJU-VPN/actions/workflows/install.yml)在 macOS 上下载客户端、在 Windows 上从固定版本的源码构建客户端，从源码目录以外调用启动命令，并用空账号检查登录入口；Windows 还会实际加载 Wintun DLL。认证、建隧道以及校内资源访问需要使用者在本机登录后验证。

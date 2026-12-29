@@ -40,6 +40,26 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 }
 
 Set-Location -LiteralPath $PSScriptRoot
+# Local settings for the ZJU Connect build with session maintenance.
+# Only affect this launcher process and its client.
+if (!$env:ZJU_CONNECT_SESSION_REFRESH_INTERVAL) { $env:ZJU_CONNECT_SESSION_REFRESH_INTERVAL='60' }
+if (!$env:ZJU_CONNECT_SOCKS_BIND) { $env:ZJU_CONNECT_SOCKS_BIND='127.0.0.1:1080' }
+if (!$env:ZJU_CONNECT_HTTP_BIND) { $env:ZJU_CONNECT_HTTP_BIND='127.0.0.1:1081' }
+if (!$env:ZJU_CONNECT_AUTO_DETECT_INTERFACE -and !$env:ZJU_CONNECT_BIND_INTERFACE) {
+    $env:ZJU_CONNECT_AUTO_DETECT_INTERFACE='true'
+}
+# Resolve the gateway using the current uplink DNS before the TUN is added.
+if (!$env:ZJU_CONNECT_LOCAL_DNS_SERVER) {
+    try {
+        $uplink = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction Stop |
+            Sort-Object { $_.RouteMetric + $_.InterfaceMetric } | Select-Object -First 1
+        if ($uplink) {
+            $dns = Get-DnsClientServerAddress -InterfaceIndex $uplink.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop |
+                Select-Object -ExpandProperty ServerAddresses | Select-Object -First 1
+            if ($dns) { $env:ZJU_CONNECT_LOCAL_DNS_SERVER=$dns }
+        }
+    } catch { Write-Warning 'Uplink DNS unavailable. Using the default resolver.' }
+}
 $clientArgs = '-protocol','atrust','-server','vpn.zju.edu.cn','-auth-type','auth/psw','-login-domain','Radius','-tun-mode','-add-route','-dns-hijack','-fake-ip'
 
 function Read-ZjuUsername {
