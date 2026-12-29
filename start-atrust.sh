@@ -41,10 +41,12 @@ toml_string() {
 }
 
 umask 077
-config_file=$(mktemp "${TMPDIR:-/tmp}/zju-connect-atrust.XXXXXX")
+run_dir=$(mktemp -d "${TMPDIR:-/tmp}/zju-connect-atrust.XXXXXX")
+config_file="${run_dir}/config"
 vpn_pid=""
 dns_setup_pid=""
 network_watch_pid=""
+event_pid=""
 resolver_dir=/etc/resolver
 resolver_files=()
 # Use distinct filenames: ZJU Connect v1.1.1 deletes zju.edu.cn and cc98.org
@@ -53,7 +55,7 @@ for domain in zju.edu.cn cc98.org; do
   resolver_file="${resolver_dir}/zju-connect-atrust-${domain}"
   if [[ -e "${resolver_file}" || -L "${resolver_file}" ]]; then
     echo "Resolver file already exists: ${resolver_file}; refusing to overwrite it." >&2
-    rm -f -- "${config_file}"
+    rmdir "${run_dir}"
     exit 1
   fi
   resolver_files+=("${resolver_file}")
@@ -114,8 +116,11 @@ cleanup() {
     kill -TERM "${vpn_pid}" 2>/dev/null || true
     wait "${vpn_pid}" 2>/dev/null || true
   fi
-  rm -f -- "${config_file}" "${config_file}.resolver" \
-    "${config_file}.ready" "${config_file}.reconnect"
+  if [[ -n "${event_pid}" ]]; then
+    kill "${event_pid}" 2>/dev/null || true
+    wait "${event_pid}" 2>/dev/null || true
+  fi
+  rm -rf -- "${run_dir}"
 }
 trap cleanup EXIT
 trap 'exit 129' HUP
